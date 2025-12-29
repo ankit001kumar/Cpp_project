@@ -1,0 +1,79 @@
+#include <SoftwareSerial.h>
+
+// Bluetooth on pins 10 (RX) and 11 (TX)
+SoftwareSerial BT(10, 11);  
+
+// Sensor pins
+const int flameSensor = A0;
+const int smokeSensor = A1;
+const int buzzer = 8;
+
+// Thresholds (adjust after testing)
+int flameThreshold = 500;
+int smokeThreshold = 350;
+
+// MQ2 warm-up time
+unsigned long warmupTime = 30000;
+unsigned long startTime;
+
+void setup() {
+  Serial.begin(9600);
+  BT.begin(9600);
+
+  pinMode(buzzer, OUTPUT);
+  pinMode(flameSensor, INPUT);
+  pinMode(smokeSensor, INPUT);
+
+  digitalWrite(buzzer, LOW);
+  startTime = millis();
+
+  Serial.println("System starting... MQ2 warming up...");
+  BT.println("System starting... MQ2 warming up...");
+}
+
+void loop() {
+
+  // Allow MQ2 to warm-up (no false alarms)
+  if (millis() - startTime < warmupTime) {
+    digitalWrite(buzzer, LOW);
+    return;
+  }
+
+  // Read sensors
+  int flameValue = analogRead(flameSensor);
+  int smokeValue = analogRead(smokeSensor);
+
+  // Send values to Serial + Bluetooth
+  Serial.print("Flame: ");
+  Serial.print(flameValue);
+  Serial.print(" | Smoke: ");
+  Serial.println(smokeValue);
+
+  BT.print("Flame: ");
+  BT.print(flameValue);
+  BT.print(" | Smoke: ");
+  BT.println(smokeValue);
+
+  // Logic
+  bool flameDetected = (flameValue < flameThreshold);
+  bool smokeDetected = (smokeValue > smokeThreshold);
+
+  if (flameDetected || smokeDetected) {
+    digitalWrite(buzzer, HIGH);
+
+    if (flameDetected) {
+      BT.println("🔥 ALERT! Flame Detected!");
+      Serial.println("🔥 ALERT! Flame Detected!");
+    }
+
+    if (smokeDetected) {
+      BT.println("💨 ALERT! Smoke Detected!");
+      Serial.println("💨 ALERT! Smoke Detected!");
+    }
+
+  } else {
+    digitalWrite(buzzer, LOW);
+  }
+
+  delay(300);
+}
